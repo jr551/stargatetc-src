@@ -101,7 +101,14 @@ static CBasePlayer *AI_PlayerFromEdict( edict_t *edict )
 {
 	if( !edict || FNullEnt( edict ) )
 		return NULL;
-	return (CBasePlayer *)CBaseEntity::Instance( edict );
+	// A bot's enemy is not always a player (a larve, a skull, a turret). The visibility rules read
+	// CBasePlayer members (m_bShieldSprint, m_flSgtcInvisReveal) at offsets past the end of a smaller
+	// monster object: AddressSanitizer reported a heap-buffer-overflow read 1089 bytes past a 793-byte
+	// CSGTCLarve in SGTC_Bots_TargetVisible. Only players are cast.
+	CBaseEntity *pEntity = CBaseEntity::Instance( edict );
+	if( !pEntity || !pEntity->IsPlayer() )
+		return NULL;
+	return (CBasePlayer *)pEntity;
 }
 
 static void AI_SetLocationGoal( bot_t &bot, int node, float seconds )
