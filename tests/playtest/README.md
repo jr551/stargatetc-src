@@ -145,7 +145,9 @@ Leave `pointer-overflow` out: `STRING()` adds a 32-bit string offset to the engi
 floods every log. One run over the dedicated scenarios, the GUI scenarios, 16 maps and three single-player maps found
 `PackDeadPlayerItems`, `ItemPostFrame` and `IsUseable` reading (and, in the first, writing) `m_rgAmmo[-1]`, and the slider's
 0 / 0. The report left afterwards is a NaN to int in freevgui's `ScrollBar` (the MOTD window): a submodule, and harmless, since
-the knob position is recomputed once the range is set. The shift, signed-overflow, alignment and divide checks were not run.
+the knob position is recomputed once the range is set. A second pass over the same sessions with `-fsanitize=integer-divide-by-zero,shift,signed-integer-overflow,alignment,vla-bound,bool,enum` (a separate build tree, same recipe) reported no divide by zero, shift or alignment problem, and one signed overflow: stock
+`UTIL_SharedRandomFloat` adds the raw bit patterns of its two floats into an int seed, which wraps on purpose (the i386 code reads the
+argument slots directly, so the aliasing cast does what it should). Left as it is.
 
 ## Sound tour
 
