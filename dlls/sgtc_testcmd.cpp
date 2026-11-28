@@ -11,7 +11,7 @@
 //   map                       map name only
 //   entities [limit]          JSON lines: one per live entity (class, index, health, solid, flags)
 //   entity <classname>        first entity of that class: full state
-//   players                   players: netname, model, health, armor, team, frags, maxspeed, velocity, origin
+//   players                   players: netname, model, health, armor, team, frags, maxspeed, velocity, origin, active weapon and whether it is useable
 //   rules                     current game rules pointer + mp_gamemode
 //   cvar <name>               one cvar: name/value/string
 //   set <name> <value>        set a cvar string (test servers only)
@@ -270,7 +270,7 @@ static void cmd_players( void )
 			"\"maxspeed\":%.1f,\"latch\":%.1f,\"stamina\":%d,\"fuser2\":%d,\"weapons\":%d,\"active\":\"%s\",\"rea\":%d,\"ammo\":[%s],\"velocity\":[%.1f,%.1f,%.1f],\"origin\":[%.1f,%.1f,%.1f],"
 			"\"class\":%d,\"active_team\":%d,\"effects\":%d,\"nodraw\":%d,\"rendermode\":%d,\"renderamt\":%.0f,\"renderfx\":%d,"
 			"\"cloaktick\":%d,\"sprint\":%d,\"snag\":%d,\"fake\":%d,\"observer\":%d,"
-			"\"iuser1\":%d,\"deadflag\":%d,\"solid\":%d,\"movetype\":%d,\"inworld\":%d,\"knifelatch\":%d}",
+			"\"iuser1\":%d,\"deadflag\":%d,\"solid\":%d,\"movetype\":%d,\"inworld\":%d,\"knifelatch\":%d,\"useable\":%d}",
 			gpGlobals->time, i, name, model, e->v.health, e->v.armorvalue, (int)e->v.team, e->v.frags,
 			e->v.maxspeed, pl->m_flMaxSpeedLatch, pl->m_iStamina, (int)e->v.fuser2, (int)e->v.weapons, active_esc,
 			SGTC_ReaDebugActive() ? 1 : 0, ammo,
@@ -282,7 +282,8 @@ static void cmd_players( void )
 			(int)pl->m_bSgtcCloakTick, (int)pl->m_bShieldSprint, (int)pl->m_bSnagInvisLatch,
 			FBitSet( e->v.flags, FL_FAKECLIENT ) ? 1 : 0, pl->IsObserver() ? 1 : 0,
 			(int)e->v.iuser1, (int)e->v.deadflag, (int)e->v.solid, (int)e->v.movetype, (int)pl->m_bSgtcInWorld,
-			pl->m_iSgtcCouteauThrowLatch );
+			pl->m_iSgtcCouteauThrowLatch,
+			pl->m_pActiveItem ? ( ( (CBasePlayerWeapon *)pl->m_pActiveItem )->IsUseable() ? 1 : 0 ) : -1 );
 		++n;
 	}
 	test_out( "SGTCTEST {\"cmd\":\"players\",\"count\":%d}", n );

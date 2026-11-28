@@ -148,13 +148,25 @@ def check_respawn(rep, path, text):
 
 def check_knife(rep, path, text):
     found = {}
-    for name, pattern in (("first", r"KNIFE_PHASE1"), ("switch", r"KNIFE_SWITCH(?!2)"),
+    for name, pattern in (("useable", r"KNIFE_USEABLE"), ("first", r"KNIFE_PHASE1"), ("switch", r"KNIFE_SWITCH(?!2)"),
                           ("switch2", r"KNIFE_SWITCH2"), ("end", r"KNIFE_END")):
         m = re.search(pattern, text)
         found[name] = m.start() if m else -1
     rep.rule(all(v >= 0 for v in found.values()), "knife: the four KNIFE markers are in the log")
     if not all(v >= 0 for v in found.values()):
         return
+    # The couteau is the Torri melee: a host that autopick put on the Goa'uld side uses the coujaf and the
+    # test says nothing about the knife (pev->team 2 is Torri).
+    mark = text.find("KNIFE_TEAM")
+    team = re.search(r'"team":(\d)', text[mark:mark + 3000]) if mark >= 0 else None
+    rep.rule(bool(team) and team.group(1) == "2", "knife: the host is on the Torri team (team %s)" % (team.group(1) if team else None))
+    # The host holds the knife as its only weapon, so its last-item pointer is empty. The knife has no ammo type
+    # and the useable test used to index m_rgAmmo[-1], which is that pointer read as an int: an empty last item
+    # (or a high heap address, as under AddressSanitizer) made the knife count as empty and ItemPostFrame then
+    # switched to the best other weapon whenever the attack button was up.
+    row = re.search(r'"index":1,.*?"active":"([^"]*)".*?"useable":(-?\d)', text[found["useable"]:found["useable"] + 3000])
+    rep.rule(bool(row) and row.group(1) == "weapon_couteau", "knife: the host holds the couteau (%s)" % (row.group(1) if row else None))
+    rep.rule(bool(row) and row.group(2) == "1", "knife: an idle couteau counts as useable (useable %s)" % (row.group(2) if row else None))
     spans = (("first deploy", found["first"], found["switch"]),
              ("after another weapon and back", found["switch"], found["switch2"]),
              ("after a second switch", found["switch2"], found["end"]))

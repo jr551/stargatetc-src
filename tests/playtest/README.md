@@ -81,7 +81,7 @@ The engine ignores `+exec` and `+map` in GUI mode, so a scenario goes in
   the old one. `check_dedicated.py flashair` checks the log line.
 - `stamina`: sets the host's stamina to 20 and samples it while standing still; `check_dedicated.py stamina`
   fails when it does not come back (the half-second think tail never ran before d9c3e12).
-- `knife`: the couteau swings four presses, then another weapon and back twice; `check_dedicated.py knife` wants at least three swings (`events/couteau.sc`, logged by `sgtc_fxlog 1`) in each phase. The deploy after the first one used to leave the knife dead (0 swings).
+- `knife`: `sgtc_bot_team 2` puts both bots on the Goa'uld side so the host is a Torri (the couteau is the Torri melee; a Goa'uld host uses the coujaf), and `jk_botti botdontshoot 1` stops the bots from stunning it (a hit's hurt effect blocks the swing, and two of four presses were lost in one run). `check_dedicated.py knife` wants the host's couteau to count as useable (`useable 1` in the players line after `KNIFE_USEABLE`), then at least three swings (`events/couteau.sc`, logged by `sgtc_fxlog 1`) in each of three phases: four presses, then another weapon and back twice. The deploy after the first one used to leave the knife dead (0 swings), and the useable test read `m_rgAmmo[-1]` (see the AddressSanitizer section). Kicking the bots does not work in this scenario: `sgtc_bot_kick` queues `kick #id` at the end of the command buffer, behind the rest of the script, and the run quits first.
 - `respawn`: `kill` on the host on `sg2dm_radio` and the forced respawn five seconds later; `check_dedicated.py respawn` fails when the host stays dead (it did on every stock-rules map until the respawn fix).
 - `map`: used by `gui_map_sweep.sh` for the per-map client check.
 
@@ -120,6 +120,17 @@ crash handler prints `name (file:line)` frames then.
 
 The die-and-respawn stress that found these (host `notarget`, `kill`, `autopick`, 20 cycles, three
 sessions side by side) crashed the Release server in about one run in three.
+
+The same flags build the client (`ninja -C build-asan client`, then install `cl_dll/client.so` into the copy) for an
+offscreen GUI run: `SDL_VIDEODRIVER=offscreen`, the same `LD_PRELOAD`, `LD_LIBRARY_PATH` and `ASAN_OPTIONS`, and add
+`halt_on_error=0` with `-fsanitize-recover=address` to see every report instead of the first. That found a HUD sprite
+index of -1 read before the arrays (the battery and flashlight icons that hud.txt does not list).
+
+A 32-bit AddressSanitizer heap sits above 2 GB, so a pointer read as an int is negative there and positive on a Release
+build. When a check passes on Release and fails under AddressSanitizer with no report, look for that: the couteau's
+useable test indexed `m_rgAmmo[-1]`, which is the `m_pLastItem` pointer, and a negative value made the knife count as empty,
+so the server switched the player to the best other weapon whenever the attack button was up. `check_dedicated.py knife`
+reads the `useable` flag from the players line now, so a Release run catches it as well (it failed with the fix removed).
 
 ## Sound tour
 

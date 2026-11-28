@@ -945,6 +945,17 @@ BOOL CBasePlayerWeapon::IsUseable( void )
 		return TRUE;
 	}
 
+	// No primary ammo type (no ammo name, so the index is -1) means nothing to run out of. The couteau's item
+	// info carries a max-ammo of 3 instead of WEAPON_NOCLIP, so it got past the test above and the read below
+	// indexed m_rgAmmo[-1], which is the int-cast m_pLastItem pointer that sits right before the array: the
+	// knife counted as useable only while that pointer was non-NULL and below 2 GB. With a high heap address
+	// (an AddressSanitizer build) or no last item it counted as empty, and ItemPostFrame then switched the
+	// player to the best other weapon as soon as the attack button came up.
+	if( PrimaryAmmoIndex() < 0 )
+	{
+		return TRUE;
+	}
+
 	if( m_pPlayer->m_rgAmmo[PrimaryAmmoIndex()] > 0 )
 	{
 		return TRUE;

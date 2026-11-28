@@ -88,12 +88,22 @@ def scenario_knife():
     # that and a re-deploy (another weapon and back, or the next life) left the knife dead. The server must be
     # past 40.07 s of game time (the knife's deploy pad), so the join is followed by 3000 frames of waiting.
     # check_dedicated.py knife counts the events/couteau.sc lines (sgtc_fxlog) in each phase.
-    return ['maxplayers 8', 'sgtc_bot_quota 2', 'mp_wepselmode 0', 'sv_cheats 1', 'sgtc_test_enable 1',
-            'sgtc_fxlog 1', PRELUDE[2], PRELUDE[3], PRELUDE[4],
+    # sgtc_bot_team 2 puts both bots on the Goa'uld side, so autopick places the host on the Torri team, whose
+    # melee is the couteau; a Goa'uld host (the old random split) is deployed onto the coujaf and the swings
+    # that follow are not the couteau's. check_dedicated.py knife reads the host's team after KNIFE_TEAM.
+    # The bots are told not to shoot once the team is read (jk_botti botdontshoot): their zat fire reaches the
+    # god-mode host, and a hit's hurt effect blocks the knife swing, so presses were lost at random (2 of 4 in
+    # one run). Kicking them does not work here: the server command goes to the end of the command buffer, behind
+    # the rest of this script, and the run quits first.
+    return ['maxplayers 8', 'sgtc_bot_quota 2', 'sgtc_bot_team 2', 'mp_wepselmode 0', 'sv_cheats 1',
+            'sgtc_test_enable 1', 'sgtc_fxlog 1', PRELUDE[2], PRELUDE[3], PRELUDE[4],
             'alias w1000 "w100;w100;w100;w100;w100;w100;w100;w100;w100;w100"',
             'alias atk "+attack;w10;-attack;w100"', 'map sg_nox', 'w100;w100;w100;w100;w100', 'hidevgui', 'w10',
-            'autopick', 'w1000;w1000;w1000', 'hidevgui', 'god', 'give weapon_couteau', 'w10', 'use weapon_couteau',
-            'w100', 'echo KNIFE_PHASE1', 'atk;atk;atk;atk', 'echo KNIFE_SWITCH', 'give weapon_p90', 'w10',
+            'autopick', 'w1000;w1000;w1000', 'hidevgui', 'god', 'echo KNIFE_TEAM', 'sgtc_test "players"', 'w10',
+            'jk_botti botdontshoot 1', 'w100',
+            'give weapon_couteau', 'w10', 'use weapon_couteau',
+            'w100', 'echo KNIFE_USEABLE', 'sgtc_test "players"', 'w10',
+            'echo KNIFE_PHASE1', 'atk;atk;atk;atk', 'echo KNIFE_SWITCH', 'give weapon_p90', 'w10',
             'use weapon_p90', 'w100', 'use weapon_couteau', 'w100', 'atk;atk;atk;atk', 'echo KNIFE_SWITCH2',
             'use weapon_p90', 'w100', 'use weapon_couteau', 'w100', 'atk;atk;atk;atk', 'echo KNIFE_END', 'w100',
             'quit']
