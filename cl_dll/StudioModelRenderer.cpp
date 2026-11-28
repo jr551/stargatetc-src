@@ -1505,16 +1505,25 @@ int CStudioModelRenderer::StudioDrawPlayer( int flags, entity_state_t *pplayer )
 
 			model_t *pweaponmodel = IEngineStudio.GetModelByIndex( pplayer->weaponmodel );
 
-			m_pStudioHeader = (studiohdr_t *)IEngineStudio.Mod_Extradata( pweaponmodel );
-			IEngineStudio.StudioSetHeader( m_pStudioHeader );
+			// A p_ model that is not in the package ("Could not load model models/p_shield.mdl")
+			// has no studio header, and StudioMergeBones read numseq (offset 0xa4) through the
+			// null pointer: the client crashed drawing any player that held that weapon, the
+			// host's own character included. Skip the weapon model then.
+			studiohdr_t *pweaponheader = pweaponmodel ? (studiohdr_t *)IEngineStudio.Mod_Extradata( pweaponmodel ) : NULL;
 
-			StudioMergeBones( pweaponmodel );
+			if( pweaponheader )
+			{
+				m_pStudioHeader = pweaponheader;
+				IEngineStudio.StudioSetHeader( m_pStudioHeader );
 
-			IEngineStudio.StudioSetupLighting( &lighting );
+				StudioMergeBones( pweaponmodel );
 
-			StudioRenderModel();
+				IEngineStudio.StudioSetupLighting( &lighting );
 
-			StudioCalcAttachments();
+				StudioRenderModel();
+
+				StudioCalcAttachments();
+			}
 
 			*m_pCurrentEntity = saveent;
 		}
