@@ -86,10 +86,24 @@ SGTC_ADD_TO_PLAYER( CCouteau )
 
 BOOL CCouteau::Deploy( void )
 {
-	m_flSgtcThrowPad208 = kCouteauPadDeploySeed;
-	m_flSgtcThrowGate204 = m_flSgtcThrowPad208;	// ref @0xd62c3 copies +0x208 → +0x204
-	if( m_pPlayer->m_iSgtcCouteauThrowLatch == 2 )	// ref player+0x4f8
-		m_pPlayer->m_iSgtcCouteauThrowLatch = 0;
+	if( m_pPlayer->m_iSgtcCouteauThrowLatch == 1 )
+	{
+		// The prep step has run for this player on an earlier deploy (it sets the player's latch to 1
+		// and nothing in this port ever sets 2, the only value that goes back to 0), so a deploy that
+		// re-seeded the throw gate below left the knife dead for good: both the throw (needs the latch
+		// at 0) and the swing (needs the gate cleared, which only a throw does) were out of reach. A
+		// second life, or another weapon and back, gave no swing in four presses, while the first
+		// deploy swings on every press. Keep a knife that was armed once armed.
+		m_flSgtcThrowPad208 = kCouteauPadIdle;
+		m_flSgtcThrowGate204 = kCouteauPadIdle;
+	}
+	else
+	{
+		m_flSgtcThrowPad208 = kCouteauPadDeploySeed;
+		m_flSgtcThrowGate204 = m_flSgtcThrowPad208;	// ref @0xd62c3 copies +0x208 → +0x204
+		if( m_pPlayer->m_iSgtcCouteauThrowLatch == 2 )	// ref player+0x4f8
+			m_pPlayer->m_iSgtcCouteauThrowLatch = 0;
+	}
 	m_iSgtcMeleeLatch = 0;	// ref Deploy @0xd6305: movl $0, this+0x200
 	return SGTC_DEPLOY( 2, "models/v_couteau.mdl", "models/p_couteau.mdl", SGTC_DRAW, "crowbar" );
 }
