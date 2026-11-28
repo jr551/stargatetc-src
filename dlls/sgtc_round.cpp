@@ -1001,10 +1001,29 @@ static void SGTC_NewRoundStopMultiManagers( void )
 	}
 }
 
+// A dead player's weapon box holds pointers to the weapon_* items packed into it, and the weapon_*
+// sweeps below UTIL_Remove every entity of those classes, packed ones included. The box was not in
+// the list, so it survived the restart holding freed items: the next player or bot to touch it
+// (heap-use-after-free in CWeaponBox::Touch, reproduced with scenarios/boxreset.cfg on an
+// AddressSanitizer build) or its own 120 s Kill think crashed the server. Remove the boxes with their
+// contents first, and make them untouchable for the rest of the frame.
+static void SGTC_NewRoundRemoveWeaponBoxes( void )
+{
+	CBaseEntity *pEnt = UTIL_FindEntityByClassname( NULL, "weaponbox" );
+	while( pEnt )
+	{
+		CBaseEntity *pNext = UTIL_FindEntityByClassname( pEnt, "weaponbox" );
+		pEnt->SetTouch( NULL );
+		((CWeaponBox *)pEnt)->Kill();	// removes the packed items and the box
+		pEnt = pNext;
+	}
+}
+
 static void SGTC_NewRoundInitEntities( void )
 {
 	// ref NewRound tail (Ghidra 0x194f42) — Reset-style thinkers, then
 	// round-lifecycle cleanup.
+	SGTC_NewRoundRemoveWeaponBoxes();
 	SGTC_NewRoundRemoveClass( "func_breakable", TRUE );
 	SGTC_NewRoundRemoveClass( "func_door", TRUE );
 	SGTC_NewRoundRemoveClass( "func_door_rotating", TRUE );
