@@ -10,6 +10,8 @@ Usage:
     check_dedicated.py flash    <log>               flashtest (scenarios/flash.cfg): no info_flash removed at spawn
     check_dedicated.py flashair <log>               GUI log of gui_scenarios.py flash: the flash survives its spawn
     check_dedicated.py respawn  <log>               GUI log of gui_scenarios.py respawn: a dead host comes back as a player
+    check_dedicated.py knife    <log>               GUI log of gui_scenarios.py knife: the couteau swings again after a re-deploy
+    check_dedicated.py boxreset <log>               scenarios/boxreset.cfg on an AddressSanitizer build: no error across a box and a restart
     check_dedicated.py observers <log>              wepfire_late log on a stock-rules map (sg2dm_radio): every bot is seen playing
     check_dedicated.py mapchange <log>              scenarios/mapchange.cfg: time limit, intermission, level change, no crash
     check_dedicated.py quiet    <log> [<log> ...]   dedicated logs: no unknown-command, late-precache or missing-cvar warnings
@@ -144,6 +146,30 @@ def check_respawn(rep, path, text):
              ((back or {}).get("deadflag"), (back or {}).get("iuser1")))
 
 
+def check_knife(rep, path, text):
+    found = {}
+    for name, pattern in (("first", r"KNIFE_PHASE1"), ("switch", r"KNIFE_SWITCH(?!2)"),
+                          ("switch2", r"KNIFE_SWITCH2"), ("end", r"KNIFE_END")):
+        m = re.search(pattern, text)
+        found[name] = m.start() if m else -1
+    rep.rule(all(v >= 0 for v in found.values()), "knife: the four KNIFE markers are in the log")
+    if not all(v >= 0 for v in found.values()):
+        return
+    spans = (("first deploy", found["first"], found["switch"]),
+             ("after another weapon and back", found["switch"], found["switch2"]),
+             ("after a second switch", found["switch2"], found["end"]))
+    for what, a, b in spans:
+        swings = text[a:b].count("SGTCFX events/couteau.sc")
+        rep.rule(swings >= 3, "knife: %s, at least 3 of 4 presses swing (%d)" % (what, swings))
+
+
+def check_boxreset(rep, path, text):
+    rep.rule("AddressSanitizer" not in text, "boxreset: no AddressSanitizer report (a weapon box left holding freed items)")
+    rep.rule('"event":"bot_kill"' in text, "boxreset: botkill made a victim (and so a weapon box)")
+    times = [float(t) for t in re.findall(r'"cmd":"info","map":"[^"]*","time":([0-9.]+)', text)]
+    rep.rule(bool(times) and max(times) >= 170.0, "boxreset: the run reached 170 s, past the box's 120 s think (%s)" % (max(times) if times else None))
+
+
 def check_observers(rep, path, text):
     bots = {}
     for r in player_rows(text):
@@ -193,7 +219,8 @@ def main():
         {"wepfire": check_wepfire, "grenades": check_grenades, "botkill": check_botkill,
          "stamina": check_stamina, "flash": check_flash,
          "flashair": check_flashair, "mapchange": check_mapchange, "respawn": check_respawn,
-         "observers": check_observers}[mode](rep, path, text)
+         "observers": check_observers, "knife": check_knife,
+         "boxreset": check_boxreset}[mode](rep, path, text)
     return 1 if rep.failed else 0
 
 

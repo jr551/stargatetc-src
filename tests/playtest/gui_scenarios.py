@@ -9,6 +9,7 @@ Usage:
     gui_scenarios.py stamina <out>                     set the player's stamina to 20 and sample it for 25 s of game time
     gui_scenarios.py flash   <out>                     lift the player into open air and spawn a flash at the eyes
     gui_scenarios.py respawn <out>                     kill the host on a stock-rules map (sg2dm_radio) and wait for the respawn
+    gui_scenarios.py knife   <out>                     the couteau: swing, switch to another weapon and back, swing again
 
 A GUI run executes the file one command per frame: `wait` is one frame, so the scripts build
 longer delays from nested aliases (a long run of plain `wait` lines overflows the command buffer).
@@ -22,6 +23,7 @@ PRELUDE = [
     'sgtc_bot_quota 2',
     'alias w10 "wait;wait;wait;wait;wait;wait;wait;wait;wait;wait"',
     'alias w100 "w10;w10;w10;w10;w10;w10;w10;w10;w10;w10"',
+    'con_notifytime 0',	# no engine notify text drawn over the menus in screenshots; the log keeps every line
 ]
 
 
@@ -52,7 +54,7 @@ def scenario_chain():
 def scenario_stamina():
     # sgtc_test_enable lets `sgtc_test "stamina_20"` set the host's stamina; `players` prints it.
     lines = ['maxplayers 8', 'sgtc_bot_quota 0', 'mp_wepselmode 0', 'sv_cheats 1', 'sgtc_test_enable 1',
-             PRELUDE[2], PRELUDE[3], 'alias w1000 "w100;w100;w100;w100;w100;w100;w100;w100;w100;w100"',
+             PRELUDE[2], PRELUDE[3], PRELUDE[4], 'alias w1000 "w100;w100;w100;w100;w100;w100;w100;w100;w100;w100"',
              'map sg_nox', 'w100;w100;w100;w100;w100', 'hidevgui', 'w10', 'autopick', 'w100;w100',
              'hidevgui', 'w10', 'god', 'echo STEP_set', 'sgtc_test "stamina_20"', 'w10',
              'sgtc_test "players"', 'w1000', 'echo STEP_t1', 'sgtc_test "players"', 'w1000',
@@ -65,7 +67,7 @@ def scenario_flash():
     # screenshots: before, and about four seconds after, when a surviving flash has faded the screen
     # to white (average luma above 200 against about 90 normally; the old code gave 76).
     return ['maxplayers 8', 'sgtc_bot_quota 0', 'mp_wepselmode 0', 'sv_cheats 1', 'sgtc_test_enable 1',
-            PRELUDE[2], PRELUDE[3], 'map sg_nox', 'w100;w100;w100;w100;w100', 'hidevgui', 'w10', 'autopick',
+            PRELUDE[2], PRELUDE[3], PRELUDE[4], 'map sg_nox', 'w100;w100;w100;w100;w100', 'hidevgui', 'w10', 'autopick',
             'w100;w100', 'hidevgui', 'w10', 'god', 'w100', 'echo STEP_before', 'screenshot', 'w10',
             'sgtc_test "flashair"', 'w100;w100;w100', 'echo STEP_after', 'screenshot', 'w100', 'quit']
 
@@ -75,10 +77,26 @@ def scenario_respawn():
     # (mp_forcerespawn, five seconds) has to bring it back as a player. Before the fix the host stayed
     # dead for good, an observer with deadflag 3. check_dedicated.py respawn reads the three samples.
     return ['maxplayers 8', 'sgtc_bot_quota 0', 'mp_wepselmode 0', 'sv_cheats 1', 'sgtc_test_enable 1',
-            'mp_forcerespawn 1', PRELUDE[2], PRELUDE[3], 'map sg2dm_radio', 'w100;w100;w100;w100;w100',
+            'mp_forcerespawn 1', PRELUDE[2], PRELUDE[3], PRELUDE[4], 'map sg2dm_radio', 'w100;w100;w100;w100;w100',
             'hidevgui', 'w100', 'echo STEP_alive', 'sgtc_test "players"', 'kill', 'w100;w100;w100',
             'echo STEP_dead', 'sgtc_test "players"', 'w100;w100;w100;w100;w100;w100', 'echo STEP_respawned',
             'sgtc_test "players"', 'screenshot', 'w100', 'quit']
+
+
+def scenario_knife():
+    # The couteau swings on every press of its first deploy; the player's throw latch used to stay at 1 after
+    # that and a re-deploy (another weapon and back, or the next life) left the knife dead. The server must be
+    # past 40.07 s of game time (the knife's deploy pad), so the join is followed by 3000 frames of waiting.
+    # check_dedicated.py knife counts the events/couteau.sc lines (sgtc_fxlog) in each phase.
+    return ['maxplayers 8', 'sgtc_bot_quota 2', 'mp_wepselmode 0', 'sv_cheats 1', 'sgtc_test_enable 1',
+            'sgtc_fxlog 1', PRELUDE[2], PRELUDE[3], PRELUDE[4],
+            'alias w1000 "w100;w100;w100;w100;w100;w100;w100;w100;w100;w100"',
+            'alias atk "+attack;w10;-attack;w100"', 'map sg_nox', 'w100;w100;w100;w100;w100', 'hidevgui', 'w10',
+            'autopick', 'w1000;w1000;w1000', 'hidevgui', 'god', 'give weapon_couteau', 'w10', 'use weapon_couteau',
+            'w100', 'echo KNIFE_PHASE1', 'atk;atk;atk;atk', 'echo KNIFE_SWITCH', 'give weapon_p90', 'w10',
+            'use weapon_p90', 'w100', 'use weapon_couteau', 'w100', 'atk;atk;atk;atk', 'echo KNIFE_SWITCH2',
+            'use weapon_p90', 'w100', 'use weapon_couteau', 'w100', 'atk;atk;atk;atk', 'echo KNIFE_END', 'w100',
+            'quit']
 
 
 def scenario_weapons(path):
@@ -109,6 +127,8 @@ def main():
         lines = scenario_stamina()
     elif kind == 'respawn':
         lines = scenario_respawn()
+    elif kind == 'knife':
+        lines = scenario_knife()
     elif kind == 'weapons' and len(sys.argv) == 4:
         lines = scenario_weapons(sys.argv[3])
     else:

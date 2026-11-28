@@ -49,6 +49,7 @@ Make a hard-linked private copy per run (real copies of everything the engine wr
 | `mapchange` | `sg2dm_radio` | `srv mp_timelimit 1` at 12 s: intermission at 60 s, then the stock 120 s intermission cap, then the level change at about 180 s (the server kicks and re-adds the bots). Needs a 260 s timeout, so the log ends by the kill. `check_dedicated.py mapchange`. |
 | `roundreset` | `sg_nox` | eight `srv mp_resetround 1` pulses 12 s apart: the round restart path under bots; entities stay flat. |
 | `long` | `sg_pyramide` | 275 s soak with Zat duels and a C4 drop and detonation. |
+| `boxreset` | `sg_nox` | `botkill` at 40 s, `srv mp_resetround 1` at 46 s, quit at 175 s: a weapon box that outlives a round restart. Needs the AddressSanitizer build above to show a failure (`check_dedicated.py boxreset`). |
 
 Run `wepfire_late` on `sg2dm_radio` (stock rules, mode 8) and check that log with `check_dedicated.py observers` as well: before the stock-rules respawn fix every bot sat in observer mode after its first death, with no loadout, and the check fails on such a log.
 
@@ -80,6 +81,7 @@ The engine ignores `+exec` and `+map` in GUI mode, so a scenario goes in
   the old one. `check_dedicated.py flashair` checks the log line.
 - `stamina`: sets the host's stamina to 20 and samples it while standing still; `check_dedicated.py stamina`
   fails when it does not come back (the half-second think tail never ran before d9c3e12).
+- `knife`: the couteau swings four presses, then another weapon and back twice; `check_dedicated.py knife` wants at least three swings (`events/couteau.sc`, logged by `sgtc_fxlog 1`) in each phase. The deploy after the first one used to leave the knife dead (0 swings).
 - `respawn`: `kill` on the host on `sg2dm_radio` and the forced respawn five seconds later; `check_dedicated.py respawn` fails when the host stays dead (it did on every stock-rules map until the respawn fix).
 - `map`: used by `gui_map_sweep.sh` for the per-map client check.
 
@@ -90,6 +92,34 @@ console, and `sgtc_test_enable 1` turns on the developer JSON lines (`SGTC_PACKA
 
 Do not use `pkill -f xash3d`: it kills other sessions' engines. Stop a run by its pid or let
 the timeout end it.
+
+## AddressSanitizer and symbols
+
+Crashes that depend on timing (a stale pointer left by a death or a round restart) are found with an
+AddressSanitizer build of the server library, and the Release libraries are stripped, so build one
+for the purpose (the build dir below is a scratch dir, not the shipped build):
+
+    cmake -G Ninja -DCMAKE_BUILD_TYPE=RelWithDebInfo -D64BIT=OFF \
+      -DCMAKE_C_FLAGS="-fsanitize=address -fno-omit-frame-pointer" \
+      -DCMAKE_CXX_FLAGS="-fsanitize=address -fno-omit-frame-pointer" \
+      -DCMAKE_SHARED_LINKER_FLAGS="-fsanitize=address" -B build-asan -S . && ninja -C build-asan server
+
+Install its `dlls/hl.so` into a private copy (`rm -f` first, never write through a hard link) and start the
+engine with the runtime preloaded and the library path set, or the launcher cannot find `libxash.so`:
+
+    env LD_PRELOAD=/usr/lib32/libasan.so.8 LD_LIBRARY_PATH=<copy> \
+        ASAN_OPTIONS=detect_leaks=0:handle_segv=0:fast_unwind_on_malloc=0:malloc_context_size=40 \
+        ./xash3d -dedicated -game stargatetc +hostport 31000 +map sg_nox +exec boxreset.cfg
+
+`fast_unwind_on_malloc=0` gives the full allocation and free stacks. `boxreset` kills a bot (a weapon
+box), restarts the round, and runs past the box's 120 s think; the unfixed server reports a
+heap-use-after-free in `CWeaponBox::Touch` at about 73 s. `check_dedicated.py boxreset <log>` checks
+the log. For a crash backtrace with function names on a normal build, use RelWithDebInfo (or a Release
+build with `-DCMAKE_STRIP=/bin/true -DCMAKE_SHARED_LINKER_FLAGS=-Wl,--export-dynamic`): the engine's
+crash handler prints `name (file:line)` frames then.
+
+The die-and-respawn stress that found these (host `notarget`, `kill`, `autopick`, 20 cycles, three
+sessions side by side) crashed the Release server in about one run in three.
 
 ## Sound tour
 
@@ -110,7 +140,9 @@ the output, so a person only has to judge whether each one sounds right.
   the asset set.
 - The 640, 800 and 1152 VGUI sheets in the clean-room `valve/` set are uppercase-only and have the
   missing-glyph box in every accented cell, so `CSgtcFont` draws the plain letter there ("CREDITS", the
-  accent is lost; `accent-glyph` in the scheme font host harness), and their big cells overrun the team
-  menu title at 640x480. The mod's own 1024, 1280 and 1600 sheets are full CP1252 and draw accents.
+  accent is lost; `accent-glyph` in the scheme font host harness). The mod's own 1024, 1280 and 1600
+  sheets are full CP1252 and draw accents. (A 640x480 screenshot taken at `-dev 2` looks as if the team
+  menu title overlaps the team buttons: that is the engine's notify text drawn over the menu; add
+  `con_notifytime 0` to the userconfig for a clean shot, where the layout is fine.)
 - Offscreen runs print `SDL: [Error] No relative mode implementation available` once; that is the
   offscreen video driver, not the mod.
