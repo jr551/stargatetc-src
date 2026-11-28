@@ -116,7 +116,9 @@ void Slider2::recomputeNobPosFromValue()
 	float ftall = (float)tall;
 	float frange = (float)(_range[1] - _range[0]);
 	float fvalue = (float)(_value - _range[0]);
-	float fper = fvalue / frange;
+	// An empty range (the score board's list box lays its scroll bar out before any range is set) is 0 / 0, a
+	// NaN that the nob position below converts to an int; a nob at the start is what a range of 0 means.
+	float fper = ( frange != 0.0f ) ? fvalue / frange : 0.0f;
 	float frangewindow = (float)_rangeWindow;
 	
 	if( frangewindow < 0 )

@@ -658,9 +658,12 @@ void CBasePlayerWeapon::ItemPostFrame( void )
 		m_flLastFireTime = 0.0f;
 	}
 
+	// The empty-ammo tests below index m_rgAmmo with the weapon's ammo index. That is -1 for a weapon with no ammo
+	// type (the knife, the coujaf, the baton) and always -1 from SecondaryAmmoIndex() (the invisibility device has a
+	// secondary ammo name): m_rgAmmo[-1] is the m_pLastItem pointer in front of the array, so they skip a -1.
 	if( ( m_pPlayer->pev->button & IN_ATTACK2 ) && CanAttack( m_flNextSecondaryAttack, gpGlobals->time, UseDecrement() ) )
 	{
-		if( pszAmmo2() && !m_pPlayer->m_rgAmmo[SecondaryAmmoIndex()] )
+		if( pszAmmo2() && SecondaryAmmoIndex() >= 0 && !m_pPlayer->m_rgAmmo[SecondaryAmmoIndex()] )
 		{
 			m_fFireOnEmpty = TRUE;
 		}
@@ -671,7 +674,7 @@ void CBasePlayerWeapon::ItemPostFrame( void )
 	}
 	else if( ( m_pPlayer->pev->button & IN_ATTACK ) && CanAttack( m_flNextPrimaryAttack, gpGlobals->time, UseDecrement() ) )
 	{
-		if( ( m_iClip == 0 && pszAmmo1() ) || ( iMaxClip() == -1 && !m_pPlayer->m_rgAmmo[PrimaryAmmoIndex()] ) )
+		if( ( m_iClip == 0 && pszAmmo1() ) || ( iMaxClip() == -1 && PrimaryAmmoIndex() >= 0 && !m_pPlayer->m_rgAmmo[PrimaryAmmoIndex()] ) )
 		{
 			m_fFireOnEmpty = TRUE;
 		}
@@ -969,7 +972,7 @@ BOOL CBasePlayerWeapon::IsUseable( void )
 			return TRUE;
 		}
 
-		if( m_pPlayer->m_rgAmmo[SecondaryAmmoIndex()] > 0 )
+		if( SecondaryAmmoIndex() >= 0 && m_pPlayer->m_rgAmmo[SecondaryAmmoIndex()] > 0 )
 		{
 			return TRUE;
 		}

@@ -850,12 +850,19 @@ void CBasePlayer::PackDeadPlayerItems( void )
 
 				if( rgpPackWeapons[iPW] )
 				{
-					// complete the reload.
-					j = Q_min( rgpPackWeapons[iPW]->iMaxClip() - rgpPackWeapons[iPW]->m_iClip, m_rgAmmo[rgpPackWeapons[iPW]->m_iPrimaryAmmoType] );
+					// A weapon with no ammo type (the knife and the other melee weapons, ammo type -1) has no clip
+					// to complete: m_rgAmmo[-1] is the m_pLastItem pointer in front of the array, so the reload
+					// below read it as a count and subtracted from it, and the knife's clip became 0 when the
+					// pointer was positive.
+					if( rgpPackWeapons[iPW]->m_iPrimaryAmmoType >= 0 )
+					{
+						// complete the reload.
+						j = Q_min( rgpPackWeapons[iPW]->iMaxClip() - rgpPackWeapons[iPW]->m_iClip, m_rgAmmo[rgpPackWeapons[iPW]->m_iPrimaryAmmoType] );
 
-					// Add them to the clip
-					rgpPackWeapons[iPW]->m_iClip += j;
-					m_rgAmmo[rgpPackWeapons[iPW]->m_iPrimaryAmmoType] -= j;
+						// Add them to the clip
+						rgpPackWeapons[iPW]->m_iClip += j;
+						m_rgAmmo[rgpPackWeapons[iPW]->m_iPrimaryAmmoType] -= j;
+					}
 					iPW++;
 				}
 				pPlayerItem = pPlayerItem->m_pNext;
