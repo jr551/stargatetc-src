@@ -132,6 +132,21 @@ useable test indexed `m_rgAmmo[-1]`, which is the `m_pLastItem` pointer, and a n
 so the server switched the player to the best other weapon whenever the attack button was up. `check_dedicated.py knife`
 reads the `useable` flag from the players line now, so a Release run catches it as well (it failed with the fix removed).
 
+UndefinedBehaviorSanitizer finds what AddressSanitizer cannot: an index outside an array that sits inside an object
+(`m_rgAmmo[-1]` is the `m_pLastItem` pointer in front of it, still inside the player), and a NaN converted to an int:
+
+    UB="-fsanitize=bounds,null,return,unreachable,object-size,float-cast-overflow,bool,enum,nonnull-attribute,returns-nonnull-attribute,builtin -fno-sanitize=vptr -fno-omit-frame-pointer"
+    cmake -G Ninja -DCMAKE_BUILD_TYPE=RelWithDebInfo -D64BIT=OFF -DCMAKE_C_FLAGS="$UB" -DCMAKE_CXX_FLAGS="$UB" \
+      -DCMAKE_SHARED_LINKER_FLAGS="-fsanitize=undefined" -B build-ubsan -S . && ninja -C build-ubsan server client
+
+No preload is needed (`libubsan.so.1` is a normal dependency of the two libraries). Run the usual scenarios with
+`UBSAN_OPTIONS=print_stacktrace=1:halt_on_error=0:symbolize=1` and count the `runtime error:` lines per `file:line`.
+Leave `pointer-overflow` out: `STRING()` adds a 32-bit string offset to the engine's string base and wraps on purpose, which
+floods every log. One run over the dedicated scenarios, the GUI scenarios, 16 maps and three single-player maps found
+`PackDeadPlayerItems`, `ItemPostFrame` and `IsUseable` reading (and, in the first, writing) `m_rgAmmo[-1]`, and the slider's
+0 / 0. The report left afterwards is a NaN to int in freevgui's `ScrollBar` (the MOTD window): a submodule, and harmless, since
+the knob position is recomputed once the range is set. The shift, signed-overflow, alignment and divide checks were not run.
+
 ## Sound tour
 
 `scenarios/sound_tour.cfg` is for a person with speakers: it goes through the weapon sounds added in

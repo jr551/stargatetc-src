@@ -61,10 +61,18 @@ def check_clean(rep, path, text):
 
 
 def check_wepfire(rep, path, text):
-    rows = [e for e in events(text) if e.get("event") == "wepfire_result"]
-    given = sum(1 for r in rows if r.get("given"))
-    primary = sum(1 for r in rows if r.get("primary"))
-    secondary = sum(1 for r in rows if r.get("secondary"))
+    # The retry pass runs a class again when its first press did nothing (weapon_gacgoa on a stock-rules map once),
+    # so a class can have two rows: count each class once, by its best row.
+    best = {}
+    for e in events(text):
+        if e.get("event") == "wepfire_result":
+            row = best.setdefault(e["class"], {"given": 0, "primary": 0, "secondary": 0})
+            for key in row:
+                row[key] = max(row[key], 1 if e.get(key) else 0)
+    rows = list(best.values())
+    given = sum(r["given"] for r in rows)
+    primary = sum(r["primary"] for r in rows)
+    secondary = sum(r["secondary"] for r in rows)
     rep.rule(len(rows) == 38, "wepfire: 38 weapon classes tried (%d)" % len(rows))
     rep.rule(given >= 31, "wepfire: at least 31 classes given (%d)" % given)
     rep.rule(primary >= 31, "wepfire: at least 31 primary attacks fired (%d)" % primary)
