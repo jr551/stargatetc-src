@@ -585,11 +585,22 @@ private:
 public:
 	HSPRITE GetSprite( int index ) 
 	{
-		return ( index < 0 ) ? 0 : m_rghSprites[index];
+		return ( index < 0 || index >= m_iSpriteCount ) ? 0 : m_rghSprites[index];
 	}
 
+	// A sprite the mod's hud.txt does not list (the stock battery and flashlight sprites suit_empty,
+	// suit_full, flash_empty, flash_full and flash_beam) has index -1, and the stock HUD code reads its
+	// rectangle anyway: m_rgrcRects[-1] is a read before the array (seven AddressSanitizer reports on
+	// every client start, in CHudBattery::VidInit, CHudFlashlight::VidInit and Draw). Such an index
+	// gets an empty rectangle.
 	wrect_t& GetSpriteRect( int index )
 	{
+		static wrect_t s_rcNone;
+		if( index < 0 || index >= m_iSpriteCount )
+		{
+			s_rcNone.left = s_rcNone.right = s_rcNone.top = s_rcNone.bottom = 0;
+			return s_rcNone;
+		}
 		return m_rgrcRects[index];
 	}
 
