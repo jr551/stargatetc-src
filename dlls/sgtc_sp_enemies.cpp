@@ -38,6 +38,7 @@
 #include "weapons.h"
 #include "sgtc_misc.h"
 #include "sgtc_enums.h"
+#include "sgtc_sp_nav_sg_world1.h"
 #include <math.h>
 
 // ---------------------------------------------------------------------------
@@ -293,6 +294,105 @@ Vector CSgtcJaffa::FindClearHeading( const Vector &vecWish )
 	return vecBest;
 }
 
+// ---------------------------------------------------------------------------
+// Waypoint route for the single-player Jaffa. The table (sgtc_sp_nav_sg_world1.h)
+// is generated from the map by tools/sgtc_nav/make_nav.py and covers one connected
+// floor area of sg_world1. It is used only on that map, and only while the Jaffa
+// is chasing, so attacks and the other maps keep the direct heading.
+// ---------------------------------------------------------------------------
+#define SGTC_NAV_MAX_LINKS	16
+
+static int s_iNavLinkCount[SGTC_NAV_SG_WORLD1_NODES];
+static int s_iNavLink[SGTC_NAV_SG_WORLD1_NODES][SGTC_NAV_MAX_LINKS];
+static bool s_bNavBuilt = false;
+
+static void SgtcNavBuild( void )
+{
+	if( s_bNavBuilt )
+		return;
+	s_bNavBuilt = true;
+	for( int i = 0; i < SGTC_NAV_SG_WORLD1_EDGES; ++i )
+	{
+		const int a = kSgtcNavSgWorld1Edges[i][0];
+		const int b = kSgtcNavSgWorld1Edges[i][1];
+		if( s_iNavLinkCount[a] < SGTC_NAV_MAX_LINKS )
+			s_iNavLink[a][s_iNavLinkCount[a]++] = b;
+		if( s_iNavLinkCount[b] < SGTC_NAV_MAX_LINKS )
+			s_iNavLink[b][s_iNavLinkCount[b]++] = a;
+	}
+}
+
+// Index of the waypoint nearest to vec (height counts double), or -1 when none is
+// within 320 units.
+static int SgtcNavNearest( const Vector &vec )
+{
+	int iBest = -1;
+	float flBest = 320.0f * 320.0f;
+	for( int i = 0; i < SGTC_NAV_SG_WORLD1_NODES; ++i )
+	{
+		const float dx = kSgtcNavSgWorld1Nodes[i][0] - vec.x;
+		const float dy = kSgtcNavSgWorld1Nodes[i][1] - vec.y;
+		const float dz = ( kSgtcNavSgWorld1Nodes[i][2] - vec.z ) * 2.0f;
+		const float flDist = dx * dx + dy * dy + dz * dz;
+		if( flDist < flBest )
+		{
+			flBest = flDist;
+			iBest = i;
+		}
+	}
+	return iBest;
+}
+
+// Horizontal walk direction toward the next waypoint on the route from `from` to `to`.
+// Returns false when the map has no table, an end is off the table, the two ends are
+// not connected, or both are in the same waypoint cell.
+static bool SgtcNavDirection( const Vector &from, const Vector &to, Vector &vecOut )
+{
+	if( !FStrEq( STRING( gpGlobals->mapname ), "sg_world1" ) )
+		return false;
+	SgtcNavBuild();
+
+	const int iFrom = SgtcNavNearest( from );
+	const int iTo = SgtcNavNearest( to );
+	if( iFrom < 0 || iTo < 0 || iFrom == iTo )
+		return false;
+
+	// breadth-first search from iFrom, remembering each waypoint's parent
+	int iParent[SGTC_NAV_SG_WORLD1_NODES];
+	int iQueue[SGTC_NAV_SG_WORLD1_NODES];
+	for( int i = 0; i < SGTC_NAV_SG_WORLD1_NODES; ++i )
+		iParent[i] = -2;
+	int iHead = 0, iTail = 0;
+	iParent[iFrom] = -1;
+	iQueue[iTail++] = iFrom;
+	while( iHead < iTail && iParent[iTo] == -2 )
+	{
+		const int iCur = iQueue[iHead++];
+		for( int k = 0; k < s_iNavLinkCount[iCur]; ++k )
+		{
+			const int iNext = s_iNavLink[iCur][k];
+			if( iParent[iNext] == -2 )
+			{
+				iParent[iNext] = iCur;
+				iQueue[iTail++] = iNext;
+			}
+		}
+	}
+	if( iParent[iTo] == -2 )
+		return false;
+
+	// first waypoint after iFrom on the route
+	int iStep = iTo;
+	while( iParent[iStep] != iFrom )
+		iStep = iParent[iStep];
+
+	vecOut = Vector( kSgtcNavSgWorld1Nodes[iStep][0] - from.x, kSgtcNavSgWorld1Nodes[iStep][1] - from.y, 0.0f );
+	if( vecOut.Length() < 1.0f )
+		return false;
+	vecOut = vecOut.Normalize();
+	return true;
+}
+
 void CSgtcJaffa::JaffaThink( void )
 {
 	if( pev->deadflag != DEAD_NO )
@@ -346,6 +446,9 @@ void CSgtcJaffa::JaffaThink( void )
 		Vector vecMove( vecDir.x, vecDir.y, 0.0f );
 		if( vecMove.Length() > 0.0f )
 			vecMove = vecMove.Normalize();
+		Vector vecRoute;
+		if( SgtcNavDirection( pev->origin, pTarget->pev->origin, vecRoute ) )
+			vecMove = vecRoute;	// walk the waypoint route around walls
 
 		const float flSpeed = Variant() ? JAFFA_SPEED_BIG : JAFFA_SPEED_NORMAL;
 		if( gpGlobals->time >= m_flProgressCheck )
