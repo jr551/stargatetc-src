@@ -253,8 +253,10 @@ void CZat::PrimaryAttack( void )
 
 	Vector vecSpawn = tr.vecEndPos;
 	Vector vecDelta = vecSpawn - vecSrc;
-	CZatProj *pProj = CZatProj::CreateZatProj( vecSpawn, vecDelta,
-		m_pPlayer, this );
+	// A full entity pool halts the server, so the shot's projectile and its impact sprite need room first.
+	const BOOL bRoom = SGTC_PlayerSpawnRoom();
+	CZatProj *pProj = bRoom ? CZatProj::CreateZatProj( vecSpawn, vecDelta,
+		m_pPlayer, this ) : NULL;
 	if( pProj )
 	{
 		if( gpGlobals->time < m_pPlayer->m_flSgtcShieldTime )
@@ -266,7 +268,7 @@ void CZat::PrimaryAttack( void )
 		pProj->pev->v_angle = m_pPlayer->pev->v_angle;	// ref pev+0x74 copy @0x1c60de
 		SGTC_ZatBeamTEs( pProj, m_iZatWaveSprite );
 	}
-	else
+	else if( bRoom )
 	{
 		// The projectile emits the zatimpact sprite on contact (see
 		// sgtc_misc.cpp SGTC_ZatImpactFx); only when it failed to spawn does

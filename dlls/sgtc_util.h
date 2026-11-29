@@ -66,4 +66,15 @@ inline void SGTC_RegenAmmo( int &iAmmo, float &flNext, int iCap, int iStep, floa
 	}
 }
 
+// Player actions that create entities (a knife throw, a zat shot, zatarc sprites, the gacgoa skull) ask first:
+// with the entity pool full, CreateNamedEntity halts the server (Host_Error: SV_AllocEdict), so the action is
+// refused instead. The reserve leaves room for the entities one action makes (a throw, a shot, its sprites).
+#define SGTC_PLAYER_SPAWN_RESERVE 32
+#ifndef CLIENT_DLL
+static inline BOOL SGTC_PlayerSpawnRoom( void )
+{
+	return ( (int)NUMBER_OF_ENTITIES() + SGTC_PLAYER_SPAWN_RESERVE < gpGlobals->maxEntities ) ? TRUE : FALSE;
+}
+#endif
+
 #endif // SGTC_UTIL_H

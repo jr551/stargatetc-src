@@ -9,6 +9,7 @@
 #include "gamerules.h"
 #include "soundent.h"
 #include "sgtc_weapons.h"
+#include "sgtc_util.h"
 #include "sgtc_throwfx.h"
 #include "sgtc_monsters.h"
 
@@ -172,8 +173,8 @@ void CGrenadeChoc::SecondaryAttack( void )	// ref @0xfe9fa
 			TraceResult tr;
 			UTIL_TraceLine( vecSrc, vecEnd, ignore_monsters, m_pPlayer->edict(), &tr );	// ref flag 1
 			Vector vecSpot = tr.vecEndPos;
-			CBaseEntity *pSkull = CBaseEntity::Create( "monster_skull", vecSpot,
-				gpGlobals->v_forward, NULL );
+			CBaseEntity *pSkull = SGTC_PlayerSpawnRoom() ? CBaseEntity::Create( "monster_skull", vecSpot,
+				gpGlobals->v_forward, NULL ) : NULL;
 			if( pSkull )
 			{
 				((CSGTCSkull *)pSkull)->m_pSkullOwner = m_pPlayer;	// ref entity+200

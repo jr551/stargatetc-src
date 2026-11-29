@@ -9,6 +9,7 @@
 #include "gamerules.h"
 #include "soundent.h"
 #include "sgtc_weapons.h"
+#include "sgtc_util.h"
 #include "sgtc_throwfx.h"
 #include <cstddef>
 
@@ -342,6 +343,8 @@ void CCouteau::SecondaryAttack( void )
 void CCouteau::ThrowIt( void )	// ref @0xd65b2
 {
 #ifndef CLIENT_DLL
+	if( !SGTC_PlayerSpawnRoom() )
+		return;	// no room for the knife pickup: the throw is refused, nothing changes
 	// ref @0xd65cd: latch already armed → return; else movl $1, this+0x200 + SnagInvis.
 	if( m_iSgtcMeleeLatch )
 		return;

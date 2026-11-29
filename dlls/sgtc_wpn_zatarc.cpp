@@ -118,7 +118,7 @@ void CZatarc::PrimaryAttack( void )
 	// Full-alpha additive flash at the hit point. A close hit made it cover the
 	// whole view (the zatarc yellow-green tint), so only far hits get it; the
 	// impact flare from the client still shows every hit.
-	CSprite *pMuz = ( tr.vecEndPos - vecSrc ).Length() > 300.0f
+	CSprite *pMuz = ( ( tr.vecEndPos - vecSrc ).Length() > 300.0f && SGTC_PlayerSpawnRoom() )
 		? CSprite::SpriteCreate( "sprites/Muz1.spr", tr.vecEndPos, TRUE ) : NULL;
 	if( pMuz )
 	{
@@ -132,7 +132,7 @@ void CZatarc::PrimaryAttack( void )
 	if( tr.pHit != NULL && ENTINDEX( tr.pHit ) != 0 )
 	{
 		const char *pszSplash = m_bSgtcZarSplash ? "sprites/zarimpact.spr" : "sprites/zatimpact.spr";
-		CSprite *pSplash = CSprite::SpriteCreate( pszSplash, tr.vecEndPos, TRUE );
+		CSprite *pSplash = SGTC_PlayerSpawnRoom() ? CSprite::SpriteCreate( pszSplash, tr.vecEndPos, TRUE ) : NULL;
 		if( pSplash )
 		{
 			// AnimateAndDie lifetime is frames / framerate: 30 fps ~= 0.3 s.
