@@ -12,6 +12,7 @@ Usage:
     check_dedicated.py respawn  <log>               GUI log of gui_scenarios.py respawn: a dead host comes back as a player
     check_dedicated.py knife    <log>               GUI log of gui_scenarios.py knife: the couteau swings again after a re-deploy
     check_dedicated.py boxreset <log>               scenarios/boxreset.cfg on an AddressSanitizer build: no error across a box and a restart
+    check_dedicated.py netclient <server log> <client log>   run_netclient.sh: a client on the network joins, fires, chats and dies
     check_dedicated.py observers <log>              wepfire_late log on a stock-rules map (sg2dm_radio): every bot is seen playing
     check_dedicated.py mapchange <log>              scenarios/mapchange.cfg: time limit, intermission, level change, no crash
     check_dedicated.py quiet    <log> [<log> ...]   dedicated logs: no unknown-command, late-precache or missing-cvar warnings
@@ -183,6 +184,33 @@ def check_knife(rep, path, text):
         rep.rule(swings >= 3, "knife: %s, at least 3 of 4 presses swing (%d)" % (what, swings))
 
 
+def check_netclient(rep, server_path, server_text, client_path, client_text):
+    # Server log: the remote client (a `player` line that is not a bot) is a Torri or Goa'uld player, alive and not
+    # an observer, with a weapon in hand at the last dump; it chatted and killed itself.
+    rows = re.findall(r'"cmd":"player","time":([0-9.]+),"index":(\d+),"name":"([^"]*)".*?"team":(\d).*?"active":"([^"]*)".*?'
+                      r'"fake":(\d),"observer":(\d),"iuser1":-?\d+,"deadflag":(-?\d+)', server_text)
+    humans = [r for r in rows if r[5] == "0" and r[2]]
+    rep.rule(bool(humans), "netclient: the server saw a remote client in its player dumps (%d rows)" % len(humans))
+    # dumps come every 10 s while the server runs; the client is connected for part of them, and dead for a few
+    # seconds after its `kill`, so ask for one dump in which it was playing
+    playing = [r for r in humans if r[3] in ("1", "2") and r[6] == "0" and r[7] == "0" and r[4]]
+    rep.rule(bool(playing), "netclient: the client was alive on a team, not an observer, holding a weapon in some dump (%d of %d)" % (len(playing), len(humans)))
+    rep.rule("say \"hello from the network client\"" in server_text, "netclient: the server logged the client's chat line")
+    rep.rule("committed suicide" in server_text, "netclient: the server logged the client's kill")
+    rep.rule("AddressSanitizer" not in server_text and "AddressSanitizer" not in client_text, "netclient: no AddressSanitizer report on either side")
+    # Client log: it connected, and its effects log shows the P90 and the knife swinging (three presses each).
+    rep.rule("client connected at" in client_text, "netclient: the client connected to the server")
+    for name, want in (("p90", 3), ("couteau", 2)):
+        got = client_text.count("SGTCFX events/%s.sc" % name)
+        rep.rule(got >= want, "netclient: the client drew %s effects for its presses (%d, want %d)" % (name, got, want))
+    # A client that only connected prints no "Server shutdown" (that line is the server's), so its clean exit is
+    # the engine's own CL_Shutdown after EXIT=0.
+    exits = re.findall(r"EXIT=(\d+)", client_text)
+    rep.rule(bool(exits) and exits[-1] == "0", "netclient: client exit code %s" % (exits[-1] if exits else "missing"))
+    rep.rule("CL_Shutdown()" in client_text, "netclient: the client shut down cleanly")
+    rep.rule(not CRASH.search(client_text), "netclient: no crash markers in the client log")
+
+
 def check_boxreset(rep, path, text):
     rep.rule("AddressSanitizer" not in text, "boxreset: no AddressSanitizer report (a weapon box left holding freed items)")
     rep.rule('"event":"bot_kill"' in text, "boxreset: botkill made a victim (and so a weapon box)")
@@ -228,6 +256,10 @@ def main():
     if mode == "sp":
         check_clean(rep, paths[0], read(paths[0]))
         check_sp(rep, paths[0], read(paths[0]), int(paths[1]) if len(paths) > 1 else None)
+        return 1 if rep.failed else 0
+    if mode == "netclient":
+        check_clean(rep, paths[0], read(paths[0]))
+        check_netclient(rep, paths[0], read(paths[0]), paths[1], read(paths[1]))
         return 1 if rep.failed else 0
     for path in paths:
         text = read(path)

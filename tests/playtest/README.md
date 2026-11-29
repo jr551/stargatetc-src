@@ -51,6 +51,8 @@ Make a hard-linked private copy per run (real copies of everything the engine wr
 | `long` | `sg_pyramide` | 275 s soak with Zat duels and a C4 drop and detonation. |
 | `boxreset` | `sg_nox` | `botkill` at 40 s, `srv mp_resetround 1` at 46 s, quit at 175 s: a weapon box that outlives a round restart. Needs the AddressSanitizer build above to show a failure (`check_dedicated.py boxreset`). |
 
+| `netclient` | `sg_nox` | a real client over the network: `run_netclient.sh <server copy> <client copy> <port> <outdir>` starts the dedicated server with this cfg and an offscreen GUI client that runs `connect`, briefing, `autopick`, `give` and fires the P90 and the knife, chats and `kill`s itself (about 2.5 minutes). The two engines need separate private copies. The client starts once the server echoes NET_S2 at 45 s: the knife's deploy pad is an absolute game time of 40.07 s, so a client that stabs earlier gets no swing (a client that joined at 5 s saw 0 swings and one throw). `check_dedicated.py netclient <server log> <client log>`: the server saw it play on a team with a weapon, logged its chat and kill, the client drew the P90 and knife effects, both exited cleanly. An AddressSanitizer run (both engines, `SGTC_NET_QUIT=300`) passes too. A dedicated server ignores `+hostport` (the cvar is read-only): use `-port`. |
+
 Run `wepfire_late` on `sg2dm_radio` (stock rules, mode 8) and check that log with `check_dedicated.py observers` as well: before the stock-rules respawn fix every bot sat in observer mode after its first death, with no loadout, and the check fails on such a log.
 
 `check_dedicated.py quiet <log>` fails a dedicated log that has unknown-command, late-precache or fell-out-of-level warnings.

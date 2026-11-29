@@ -10,6 +10,7 @@ Usage:
     gui_scenarios.py flash   <out>                     lift the player into open air and spawn a flash at the eyes
     gui_scenarios.py respawn <out>                     kill the host on a stock-rules map (sg2dm_radio) and wait for the respawn
     gui_scenarios.py knife   <out>                     the couteau: swing, switch to another weapon and back, swing again
+    gui_scenarios.py netclient <out> <port>            connect to a dedicated server on that port (run_netclient.sh)
 
 A GUI run executes the file one command per frame: `wait` is one frame, so the scripts build
 longer delays from nested aliases (a long run of plain `wait` lines overflows the command buffer).
@@ -109,6 +110,20 @@ def scenario_knife():
             'quit']
 
 
+def scenario_netclient(port):
+    # A client on the network (run_netclient.sh): join a dedicated server, take a team, fire two weapons, chat,
+    # kill itself. The waits are frame counts, so the 1000-frame ones cover the connect and map load.
+    return ['con_notifytime 0', 'sgtc_fxlog 1',
+            'alias w10 "wait;wait;wait;wait;wait;wait;wait;wait;wait;wait"',
+            'alias w100 "w10;w10;w10;w10;w10;w10;w10;w10;w10;w10"',
+            'alias w1000 "w100;w100;w100;w100;w100;w100;w100;w100;w100;w100"',
+            'alias atk "+attack;w10;-attack;w100"', 'connect 127.0.0.1:%s' % port, 'w1000', 'echo NET_CONNECTED',
+            'hidevgui', 'w10', 'autopick', 'w1000', 'hidevgui', 'echo NET_INGAME', 'give weapon_p90', 'w10',
+            'use weapon_p90', 'w100', 'atk;atk;atk', 'echo NET_FIRED', 'give weapon_couteau', 'w10',
+            'use weapon_couteau', 'w100', 'atk;atk;atk', 'echo NET_KNIFE', 'say hello from the network client',
+            'w100', 'screenshot', 'w100', 'kill', 'w1000', 'echo NET_AFTER_KILL', 'w1000', 'echo NET_END', 'quit']
+
+
 def scenario_weapons(path):
     weapons = [w.strip() for w in open(path) if w.strip()]
     lines = PRELUDE + ['mp_wepselmode 0', 'sv_cheats 1', 'sgtc_fxlog 1',
@@ -139,6 +154,8 @@ def main():
         lines = scenario_respawn()
     elif kind == 'knife':
         lines = scenario_knife()
+    elif kind == 'netclient' and len(sys.argv) == 4:
+        lines = scenario_netclient(sys.argv[3])
     elif kind == 'weapons' and len(sys.argv) == 4:
         lines = scenario_weapons(sys.argv[3])
     else:
