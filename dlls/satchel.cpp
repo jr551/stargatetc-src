@@ -19,6 +19,7 @@
 #include "cbase.h"
 #include "monsters.h"
 #include "weapons.h"
+#include "sgtc_util.h"
 #include "nodes.h"
 #include "player.h"
 #include "gamerules.h"
@@ -467,7 +468,9 @@ void CSatchel::Throw( void )
 
 		Vector vecThrow = gpGlobals->v_forward * 274 + m_pPlayer->pev->velocity;
 
-		CBaseEntity *pSatchel = Create( "monster_satchel", vecSrc, Vector( 0, 0, 0 ), m_pPlayer->edict() );
+		CBaseEntity *pSatchel = SGTC_PlayerSpawnRoom() ? Create( "monster_satchel", vecSrc, Vector( 0, 0, 0 ), m_pPlayer->edict() ) : NULL;
+		if( !pSatchel )
+			return;	// no room in the entity pool: no charge is thrown
 		pSatchel->pev->velocity = vecThrow;
 		pSatchel->pev->avelocity.y = 400;
 

@@ -18,6 +18,7 @@
 #include "cbase.h"
 #include "monsters.h"
 #include "weapons.h"
+#include "sgtc_util.h"
 #include "nodes.h"
 #include "player.h"
 
@@ -160,7 +161,10 @@ void CHandGrenade::WeaponIdle( void )
 		if( time < 0.0f )
 			time = 0.0f;
 
-		CGrenade::ShootTimed( m_pPlayer->pev, vecSrc, vecThrow, time );
+#ifndef CLIENT_DLL
+		if( SGTC_PlayerSpawnRoom() )
+			CGrenade::ShootTimed( m_pPlayer->pev, vecSrc, vecThrow, time );
+#endif
 
 		if( flVel < 500.0f )
 		{

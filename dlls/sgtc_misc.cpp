@@ -43,7 +43,7 @@ static void SGTC_ZatImpactFx( const Vector &origin )
 	SGTC_TestEntityAlloc( "zat_impact_fx" );
 	UTIL_LogPrintf( "SGTCEVENT {\"event\":\"zat_impact\",\"origin\":[%.1f,%.1f,%.1f]}\n",
 		origin.x, origin.y, origin.z );
-	CSprite *pSpr = CSprite::SpriteCreate( "sprites/zatimpact.spr", origin, TRUE );
+	CSprite *pSpr = SGTC_PlayerSpawnRoom() ? CSprite::SpriteCreate( "sprites/zatimpact.spr", origin, TRUE ) : NULL;
 	if( pSpr )
 	{
 		pSpr->AnimateAndDie( 15.0f );

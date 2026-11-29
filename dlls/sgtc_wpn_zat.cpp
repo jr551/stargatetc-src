@@ -178,8 +178,8 @@ void CZat::PrimaryAttack( void )
 		{
 			Vector vecOrg = m_pPlayer->pev->origin;
 			vecOrg.z += (float)( i * 20 + 100 );
-			CBaseEntity *pLarve = CBaseEntity::Create( "monster_larve", vecOrg,
-				m_pPlayer->pev->v_angle, m_pPlayer->edict() );
+			CBaseEntity *pLarve = SGTC_PlayerSpawnRoom() ? CBaseEntity::Create( "monster_larve", vecOrg,
+				m_pPlayer->pev->v_angle, m_pPlayer->edict() ) : NULL;
 			if( pLarve )
 			{
 				pLarve->pev->fixangle = 300.0f;	// ref pev+0x28 @0x1c60de cheat loop

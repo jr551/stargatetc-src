@@ -311,7 +311,7 @@ void CBasePlayer::SGTC_ShieldThinker( void )
 
 	if( !m_bShieldSpawned )
 	{
-		CBaseEntity *pShield = CBaseEntity::Create( "effect_shield", pev->origin, pev->v_angle, edict() );
+		CBaseEntity *pShield = SGTC_PlayerSpawnRoom() ? CBaseEntity::Create( "effect_shield", pev->origin, pev->v_angle, edict() ) : NULL;
 		if( !pShield )
 			return;
 
@@ -1046,7 +1046,8 @@ BOOL SGTC_HandleClientCommand( CBasePlayer *pPlayer, const char *pcmd )
 			Vector vecSpot( (float)( RANDOM_LONG( 0, 8000 ) - 4000 ),
 				(float)( RANDOM_LONG( 0, 8000 ) - 4000 ),
 				(float)( RANDOM_LONG( 0, 8000 ) - 4000 ) );
-			CBaseEntity::Create( "monster_skull", vecSpot, pPlayer->pev->v_angle, NULL );
+			if( SGTC_PlayerSpawnRoom() )
+				CBaseEntity::Create( "monster_skull", vecSpot, pPlayer->pev->v_angle, NULL );
 		}
 		return TRUE;
 	}
@@ -1816,8 +1817,8 @@ void CBasePlayer::Talent( void )
 					gpGlobals->v_forward * 16.0f;
 				Vector vecAim = gpGlobals->v_forward * flSpeed +
 					pev->velocity;
-				CGrenade *pNade = CGrenade::ShootTimed( pev, vecStart,
-					vecAim, 3.0f );
+				CGrenade *pNade = SGTC_PlayerSpawnRoom() ? CGrenade::ShootTimed( pev, vecStart,
+					vecAim, 3.0f ) : NULL;
 				if( pNade )
 				{
 					// ref also stores 1 at pNade+0xf8 here (#131). No reader
@@ -1911,8 +1912,8 @@ void CBasePlayer::Talent( void )
 						UTIL_TraceLine( tr.vecEndPos,
 							tr.vecEndPos + Vector( 0.0f, 0.0f, -24.0f ),
 							dont_ignore_monsters, edict(), &tr );
-						CBaseEntity *pNew = CBaseEntity::Create( "monster_shieldemit",
-							tr.vecEndPos, g_vecZero, edict() );
+						CBaseEntity *pNew = SGTC_PlayerSpawnRoom() ? CBaseEntity::Create( "monster_shieldemit",
+							tr.vecEndPos, g_vecZero, edict() ) : NULL;
 						if( pNew )
 						{
 							pNew->pev->team = pev->team;
@@ -1956,8 +1957,8 @@ void CBasePlayer::Talent( void )
 				Vector vecStart = pev->origin + pev->view_ofs +
 					gpGlobals->v_forward * 16.0f;	// ref @0x145b2c: origin+view_ofs+fwd*16
 				Vector vecVel = gpGlobals->v_forward * 300.0f;	// ref rodata 300.0f
-				CBaseEntity *pLarve = CBaseEntity::Create( "monster_larve", vecStart,
-					pev->v_angle, edict() );
+				CBaseEntity *pLarve = SGTC_PlayerSpawnRoom() ? CBaseEntity::Create( "monster_larve", vecStart,
+					pev->v_angle, edict() ) : NULL;
 				if( pLarve )
 				{
 					pLarve->pev->velocity = vecVel;
@@ -2006,8 +2007,8 @@ void CBasePlayer::Talent( void )
 				UTIL_MakeVectors( vecYawOnly );
 				Vector vecSpot = pev->origin;
 				vecSpot.z += 50.0f;	// ref: +50 rise
-				CBaseEntity *pFlash = CBaseEntity::Create( "info_flash", vecSpot,
-					pev->angles, NULL );
+				CBaseEntity *pFlash = SGTC_PlayerSpawnRoom() ? CBaseEntity::Create( "info_flash", vecSpot,
+					pev->angles, NULL ) : NULL;
 				if( pFlash )
 					pFlash->pev->owner = edict();	// ref local+200 owner store
 				SetAnimation( (PLAYER_ANIM)6 );
@@ -2096,7 +2097,7 @@ sgtc_talent_zatboom:
 		Vector vecStart = pev->origin + pev->view_ofs +
 			gpGlobals->v_forward * 16.0f;	// ref @0x145206: origin+view_ofs+fwd*16
 		Vector vecVel = gpGlobals->v_forward * 300.0f;	// ref rodata 300.0f
-		CBaseEntity *pZat = CBaseEntity::Create( "monster_zatboom", vecStart, pev->v_angle, NULL );
+		CBaseEntity *pZat = SGTC_PlayerSpawnRoom() ? CBaseEntity::Create( "monster_zatboom", vecStart, pev->v_angle, NULL ) : NULL;
 		if( pZat )
 		{
 			pZat->pev->velocity = vecVel;

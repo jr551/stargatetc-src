@@ -5,6 +5,7 @@
 #include "cbase.h"
 #include "monsters.h"
 #include "weapons.h"
+#include "sgtc_util.h"
 #include "player.h"
 #include "gamerules.h"
 #include "soundent.h"
@@ -131,8 +132,8 @@ void CLarve::PrimaryAttack( void )
 
 #ifndef CLIENT_DLL
 			// ref Create( "monster_larve", tr.vecEndPos, pev+0x74 v_angle, player edict )
-			CBaseEntity *pLarve = CBaseEntity::Create( "monster_larve", tr.vecEndPos,
-				m_pPlayer->pev->v_angle, m_pPlayer->edict() );
+			CBaseEntity *pLarve = SGTC_PlayerSpawnRoom() ? CBaseEntity::Create( "monster_larve", tr.vecEndPos,
+				m_pPlayer->pev->v_angle, m_pPlayer->edict() ) : NULL;
 			if( pLarve )
 			{
 				// ref: larve velocity = player pev+0x20 (velocity) + v_forward*0.0

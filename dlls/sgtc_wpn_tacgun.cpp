@@ -206,8 +206,8 @@ void CTacgun::PrimaryAttack( void )
 				return;
 			}
 
-			CBaseEntity *pTac = CBaseEntity::Create( "monster_tac", vecDeploy, angles,
-				m_pPlayer->edict() );
+			CBaseEntity *pTac = SGTC_PlayerSpawnRoom() ? CBaseEntity::Create( "monster_tac", vecDeploy, angles,
+				m_pPlayer->edict() ) : NULL;
 			if( !pTac )
 			{
 				m_flNextPrimaryAttack = UTIL_WeaponTimeBase() + 0.5f;

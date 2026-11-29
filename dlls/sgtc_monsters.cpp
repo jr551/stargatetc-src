@@ -2379,8 +2379,8 @@ void CSGTCShieldEmit::EmitThink( void )	// ref CSEmit::Think @0x150872
 	// Lazily create the effect_bigshield child once (ref this+0x3f8).
 	if( !m_pSgtcEffect )
 	{
-		m_pSgtcEffect = CBaseEntity::Create( "effect_bigshield",
-			pev->origin, Vector( 0, 0, 0 ), edict() );
+		m_pSgtcEffect = SGTC_PlayerSpawnRoom() ? CBaseEntity::Create( "effect_bigshield",
+			pev->origin, Vector( 0, 0, 0 ), edict() ) : NULL;
 		EMIT_SOUND( ENT( pev ), CHAN_VOICE,
 			"forcefield/forcefield_loading.wav", 1.0f, 0.8f );	// ref @0x150921 chan 2
 	}
