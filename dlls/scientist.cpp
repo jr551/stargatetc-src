@@ -78,6 +78,7 @@ public:
 
 	void SetYawSpeed( void );
 	int Classify( void );
+	virtual void Move( float flInterval );
 	void HandleAnimEvent( MonsterEvent_t *pEvent );
 	void RunTask( Task_t *pTask );
 	void StartTask( Task_t *pTask );
@@ -860,6 +861,27 @@ void CScientist::SetActivity( Activity newActivity )
 	if( iSequence == ACTIVITY_NOT_AVAILABLE )
 		newActivity = ACT_IDLE;
 	CTalkMonster::SetActivity( newActivity );
+}
+
+//=========================================================
+// Move - a scared scientist takes cover only along a route whose first step does not drop more
+// than 48 units. A route that starts with a drop stalls on its first step, and the scientist then
+// cycled between cover and panic. Here the route is refused and the scared schedule fails.
+//=========================================================
+void CScientist::Move( float flInterval )
+{
+	if( m_movementGoal != MOVEGOAL_NONE && FRouteClear() )
+	{
+		FRefreshRoute();
+		if( !FRouteClear() && m_Route[m_iRouteIndex].vecLocation.z < pev->origin.z - 48.0f )
+		{
+			RouteClear();
+			m_movementGoal = MOVEGOAL_NONE;
+			TaskFail();
+			return;
+		}
+	}
+	CTalkMonster::Move( flInterval );
 }
 
 Schedule_t *CScientist::GetScheduleOfType( int Type )
